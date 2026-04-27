@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SVD Calculator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg: #06070b;
+      --bg2: #0c0d14;
+      --card: #11121b;
+      --card2: #181924;
+      --accent: #e8a023;
+      --accent-dim: rgba(232,160,35,0.12);
+      --accent-glow: rgba(232,160,35,0.25);
+      --fg: #e8e8ec;
+      --fg2: #a8abb8;
+      --muted: #555872;
+      --border: #24263a;
+      --success: #34d399;
+      --error: #f87171;
+      --complex: #c084fc;
+      --cyan: #22d3ee;
+    }
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body {
+      font-family:'Space Grotesk',sans-serif;
+      background:var(--bg);
+      color:var(--fg);
+      min-height:100vh;
+      overflow-x:hidden;
+    }
+    body::before {
+      content:'';position:fixed;inset:0;
+      background:
+        radial-gradient(ellipse 60% 50% at 15% 10%,rgba(34,211,238,0.03),transparent),
+        radial-gradient(ellipse 50% 60% at 85% 90%,rgba(232,160,35,0.025),transparent);
+      pointer-events:none;z-index:0;
+    }
+    body::after {
+      content:'';position:fixed;inset:0;
+      background-image:
+        linear-gradient(rgba(36,38,58,0.22) 1px,transparent 1px),
+        linear-gradient(90deg,rgba(36,38,58,0.22) 1px,transparent 1px);
+      background-size:50px 50px;
+      pointer-events:none;z-index:0;
+    }
+    .z1{position:relative;z-index:1}
+
+    .fsym{position:fixed;font-family:'JetBrains Mono',monospace;color:rgba(232,160,35,0.04);pointer-events:none;z-index:0;animation:floatSym linear infinite}
+    @keyframes floatSym{0%{transform:translateY(105vh) rotate(0deg);opacity:0}8%{opacity:1}92%{opacity:1}100%{transform:translateY(-8vh) rotate(180deg);opacity:0}}
+
+    .bracket{width:10px;flex-shrink:0;border:2px solid var(--accent);border-radius:5px}
+    .bracket-l{border-right:none;border-radius:5px 0 0 5px}
+    .bracket-r{border-left:none;border-radius:0 5px 5px 0}
+
+    .minput{
+      width:64px;height:46px;
+      background:var(--bg2);border:1px solid var(--border);border-radius:7px;
+      color:var(--fg);font-family:'JetBrains Mono',monospace;font-size:14px;
+      text-align:center;outline:none;transition:all .2s;
+    }
+    .minput:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-dim)}
+    .minput:hover:not(:focus){border-color:var(--muted)}
+
+    .sbtn{
+      padding:8px 20px;border-radius:8px;border:1px solid var(--border);
+      background:var(--card);color:var(--fg2);font-family:'Space Grotesk',sans-serif;
+      font-weight:600;font-size:14px;cursor:pointer;transition:all .2s;
+    }
+    .sbtn:hover{border-color:var(--accent);color:var(--fg)}
+    .sbtn.on{background:var(--accent-dim);border-color:var(--accent);color:var(--accent)}
+
+    .abtn{
+      padding:12px 24px;border-radius:10px;border:none;
+      font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:14px;
+      cursor:pointer;transition:all .25s;display:inline-flex;align-items:center;gap:8px;
+    }
+    .abtn.pri{background:var(--accent);color:#0a0a0a}
+    .abtn.pri:hover{transform:translateY(-2px);box-shadow:0 8px 28px var(--accent-glow)}
+    .abtn.pri:active{transform:translateY(0)}
+    .abtn.sec{background:var(--card2);color:var(--fg2);border:1px solid var(--border)}
+    .abtn.sec:hover{border-color:var(--muted);color:var(--fg)}
+
+    .rcard{
+      background:var(--card);border:1px solid var(--border);border-radius:14px;
+      padding:22px 26px;opacity:0;transform:translateY(24px);
+      animation:fadeUp .5s ease forwards;
+    }
+    @keyframes fadeUp{to{opacity:1;transform:translateY(0)}}
+
+    .sum-card{background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:14px 16px;text-align:center}
+    .sum-card .lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+    .sum-card .val{font-family:'JetBrains Mono',monospace;font-size:16px;font-weight:600;color:var(--fg)}
+
+    .sigma-bar-bg{height:10px;background:var(--bg2);border-radius:5px;border:1px solid var(--border);overflow:hidden;flex:1}
+    .sigma-bar-fill{height:100%;border-radius:4px;background:linear-gradient(90deg,var(--accent),var(--cyan));transition:width .6s ease}
+
+    .mat-display{
+      font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--fg2);
+      background:var(--bg2);padding:14px 16px;border-radius:8px;border:1px solid var(--border);
+      overflow-x:auto;white-space:pre;line-height:1.8;
+    }
+
+    .toast{
+      position:fixed;top:24px;right:24px;padding:14px 24px;border-radius:10px;
+      font-size:14px;font-weight:500;z-index:1000;
+      transform:translateX(140%);transition:transform .35s cubic-bezier(.4,0,.2,1);
+      max-width:380px;
+    }
+    .toast.show{transform:translateX(0)}
+    .toast.err{background:rgba(248,113,113,.12);border:1px solid rgba(248,113,113,.25);color:var(--error)}
+    .toast.ok{background:rgba(52,211,153,.12);border:1px solid rgba(52,211,153,.25);color:var(--success)}
+
+    .spin{animation:spin 1s linear infinite}
+    @keyframes spin{to{transform:rotate(360deg)}}
+
+    .dim-label{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px}
+
+    @media(prefers-reduced-motion:reduce){
+      .fsym,.rcard{animation:none!important}
+      .rcard{opacity:1;transform:none}
+    }
+    @media(max-width:640px){
+      .minput{width:48px;height:40px;font-size:12px}
+      .abtn{padding:10px 16px;font-size:13px}
+      .rcard{padding:16px 18px}
+    }
+  </style>
+</head>
+<body>
+  <div class="z1">
+    <header class="text-center pt-10 pb-6 px-4">
+      <div class="inline-flex items-center gap-3 mb-3">
+        <div class="w-10 h-10 rounded-lg flex items-center justify-center" style="background:rgba(34,211,238,.1);border:1px solid rgba(34,211,238,.25)">
+          <i class="fas fa-cubes" style="color:var(--cyan);font-size:16px"></i>
+        </div>
+        <h1 class="text-3xl md:text-4xl font-extrabold tracking-tight">
+          SVD <span style="color:var(--cyan)">Calculator</span>
+        </h1>
+      </div>
+      <p class="text-sm md:text-base" style="color:var(--muted);max-width:500px;margin:0 auto">
+        Compute the Singular Value Decomposition <span style="color:var(--fg2);font-family:'JetBrains Mono',monospace;font-size:13px">A = U &Sigma; V<sup>T</sup></span> for any real matrix up to 6&times;6
+      </p>
+    </header>
+
+    <main class="max-w-4xl mx-auto px-4 pb-24">
+      <!-- Dimension selectors -->
+      <section class="mb-7 flex flex-wrap gap-8">
+        <div>
+          <div class="dim-label">Rows (m)</div>
+          <div class="flex flex-wrap gap-2" id="rowBar"></div>
+        </div>
+        <div>
+          <div class="dim-label">Columns (n)</div>
+          <div class="flex flex-wrap gap-2" id="colBar"></div>
+        </div>
+      </section>
+
+      <!-- Matrix input -->
+      <section class="mb-7">
+        <div class="dim-label">Matrix A</div>
+        <div class="flex items-center justify-center gap-0 overflow-x-auto py-4" id="matWrap"></div>
+      </section>
+
+      <!-- Actions -->
+      <section class="flex flex-wrap gap-3 mb-10">
+        <button class="abtn pri" id="calcBtn"><i class="fas fa-bolt"></i> Decompose</button>
+        <button class="abtn sec" id="randBtn"><i class="fas fa-shuffle"></i> Random</button>
+        <button class="abtn sec" id="clearBtn"><i class="fas fa-eraser"></i> Clear</button>
+        <button class="abtn sec" id="exBtn"><i class="fas fa-flask"></i> Example</button>
+      </section>
+
+      <!-- Results -->
+      <section id="resSec" class="hidden">
+        <div class="flex items-center gap-3 mb-5">
+          <div class="h-px flex-1" style="background:var(--border)"></div>
+          <h2 class="text-base font-bold uppercase tracking-wider" style="color:var(--fg2)">Results</h2>
+          <div class="h-px flex-1" style="background:var(--border)"></div>
+        </div>
+        <div id="summaryBox" class="mb-6"></div>
+        <div id="sigmaBox" class="mb-6"></div>
+        <div id="resBox" class="space-y-6"></div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+  // ============================
+  // State
+  // ============================
+  let M = 3, N = 3;
+  let exIdx = 0;
+  const examples = [
+    {m:2,n:3,data:[[1,2,3],[4,5,6]],name:'2×3 Rectangular'},
+    {m:3,n:2,data:[[1,2],[3,4],[5,6]],name:'3×2 Rectangular'},
+    {m:3,n:3,data:[[1,0,0],[0,2,0],[0,0,3]],name:'Diagonal 3×3'},
+    {m:3,n:3,data:[[1,1,1],[1,1,1],[1,1,1]],name:'Rank-1 Matrix'},
+    {m:4,n:3,data:[[1,0,0],[0,0,0],[0,0,2],[0,0,0]],name:'Sparse 4×3'},
+    {m:3,n:3,data:[[3,1,1],[1,3,1],[1,1,3]],name:'Symmetric 3×3'},
+  ];
+
+  // ============================
+  // Matrix Math Utilities
+  // ============================
+  function makeMat(m,n,fill=0){return Array.from({length:m},()=>new Array(n).fill(fill))}
+  function clone(A){return A.map(r=>[...r])}
+  function eye(n){const M=makeMat(n,n);for(let i=0;i<n;i++)M[i][i]=1;return M}
+  function vecNorm(v){return Math.sqrt(v.reduce((s,x)=>s+x*x,0))}
+  function transpose(A){const m=A.length,n=A[0].length;return makeMat(n,m).map((r,j)=>A.map(row=>row[j]))}
+  function matVec(A,v){return A.map(r=>r.reduce((s,a,j)=>s+a*v[j],0))}
+  function matMul(A,B){
+    const m=A.length,n=B.length,p=B[0].length,C=makeMat(m,p);
+    for(let i=0;i<m;i++)for(let j=0;j<p;j++)for(let k=0;k<n;k++)C[i][k]+=A[i][k]*B[k][j]; // BUG - fix
+    return C;
+  }
+
+  // Fix: correct matMul
+  function matMul(A,B){
+    const m=A.length,n=B.length,p=B[0].length,C=makeMat(m,p);
+    for(let i=0;i<m;i++)for(let j=0;j<p;j++){let s=0;for(let k=0;k<n;k++)s+=A[i][k]*B[k][j];C[i][j]=s}
+    return C;
+  }
+
+  // ============================
+  // QR Decomposition (Householder)
+  // ============================
+  function qr(A){
+    const m=A.length,n=A[0].length;
+    const R=clone(A),Q=eye(m);
+    const lim=Math.min(m-1,n);
+    for(let k=0;k<lim;k++){
+      const x=[];for(let i=k;i<m;i++)x.push(R[i][k]);
+      const nx=vecNorm(x);if(nx<1e-14)continue;
+      const s=x[0]>=0?1:-1,al=s*nx;
+      const v=[...x];v[0]+=al;
+      const nv=vecNorm(v);if(nv<1e-14)continue;
+      const vn=v.map(vi=>vi/nv),len=vn.length;
+      for(let j=0;j<n;j++){let d=0;for(let i=0;i<len;i++)d+=vn[i]*R[k+i][j];for(let i=0;i<len;i++)R[k+i][j]-=2*vn[i]*d}
+      for(let i=0;i<m;i++){let d=0;for(let j=0;j<len;j++)d+=Q[i][k+j]*vn[j];for(let j=0;j<len;j++)Q[i][k+j]-=2*d*vn[j]}
+    }
+    return{Q,R}
+  }
+
+  // ============================
+  // Hessenberg Reduction
+  // ============================
+  function hess(A){
+    const n=A.length,H=clone(A),Q=eye(n);
+    for(let k=0;k<n-2;k++){
+      const x=[];for(let i=k+1;i<n;i++)x.push(H[i][k]);
+      const nx=vecNorm(x);if(nx<1e-14)continue;
+      const s=x[0]>=0?1:-1,al=s*nx;
+      const v=[...x];v[0]+=al;
+      const nv=vecNorm(v);if(nv<1e-14)continue;
+      const vn=v.map(vi=>vi/nv),len=vn.length;
+      for(let j=0;j<n;j++){let d=0;for(let i=0;i<len;i++)d+=vn[i]*H[k+1+i][j];for(let i=0;i<len;i++)H[k+1+i][j]-=2*vn[i]*d}
+      for(let i=0;i<n;i++){let d=0;for(let j=0;j<len;j++)d+=H[i][k+1+j]*vn[j];for(let j=0;j<len;j++)H[i][k+1+j]-=2*d*vn[j]}
+      for(let i=0;i<n;i++){let d=0;for(let j=0;j<len;j++)d+=Q[i][k+1+j]*vn[j];for(let j=0;j<len;j++)Q[i][k+1+j]-=2*d*vn[j]}
+    }
+    return{H,Q}
+  }
+
+  // ============================
+  // Eigenvalue of 2x2 block
+  // ============================
+  function eig2(a,b,c,d){
+    const tr=a+d,det=a*d-b*c,disc=tr*tr-4*det;
+    if(disc>=0){const s=Math.sqrt(disc);return[{re:(tr+s)/2,im:0},{re:(tr-s)/2,im:0}]}
+    const s=Math.sqrt(-disc);return[{re:tr/2,im:s/2},{re:tr/2,im:-s/2}]
+  }
+
+  // ============================
+  // Compute Eigenvalues (QR Iteration)
+  // ============================
+  function computeEigen(A){
+    const n=A.length;
+    if(n===1)return[{re:A[0][0],im:0}];
+    if(n===2)return eig2(A[0][0],A[0][1],A[1][0],A[1][1]);
+    const{H}=hess(A);
+    let T=clone(H),m=n;const evs=[];const MAX=3000;
+    while(m>0){
+      if(m===1){evs.push({re:T[0][0],im:0});break}
+      if(m===2){evs.push(...eig2(T[0][0],T[0][1],T[1][0],T[1][1]));break}
+      let done=false;
+      for(let it=0;it<MAX;it++){
+        for(let i=m-1;i>0;i--){const th=1e-12*(Math.abs(T[i][i])+Math.abs(T[i-1][i-1]));if(Math.abs(T[i][i-1])<Math.max(th,1e-15))T[i][i-1]=0}
+        if(Math.abs(T[m-1][m-2])<1e-12){evs.push({re:T[m-1][m-1],im:0});m--;T=T.slice(0,m).map(r=>r.slice(0,m));done=true;break}
+        if(m>=3&&Math.abs(T[m-2][m-3])<1e-12){evs.push(...eig2(T[m-2][m-2],T[m-2][m-1],T[m-1][m-2],T[m-1][m-1]));m-=2;T=T.slice(0,m).map(r=>r.slice(0,m));done=true;break}
+        const a=T[m-2][m-2],b=T[m-2][m-1],c=T[m-1][m-2],d=T[m-1][m-1];
+        const tr2=a+d,det2=a*d-b*c,disc2=tr2*tr2-4*det2;
+        let shift=d;
+        if(disc2>=0){const s=Math.sqrt(disc2);const l1=(tr2+s)/2,l2=(tr2-s)/2;shift=Math.abs(l1-d)<Math.abs(l2-d)?l1:l2}
+        const Ts=T.slice(0,m).map(r=>r.slice(0,m));
+        for(let i=0;i<m;i++)Ts[i][i]-=shift;
+        const{Q:Qk,R:Rk}=qr(Ts);
+        const Tn=matMul(Rk,Qk);
+        for(let i=0;i<m;i++)Tn[i][i]+=shift;
+        T=Tn;
+        if(it===MAX-1){
+          if(m>=2){evs.push(...eig2(T[m-2][m-2],T[m-2][m-1],T[m-1][m-2],T[m-1][m-1]));m-=2}
+          if(m>0)T=T.slice(0,m).map(r=>r.slice(0,m));
+          done=true;break;
+        }
+      }
+      if(!done&&m<=0)break;
+    }
+    return evs;
+  }
+
+  // ============================
+  // Find Eigenvector (Null space of A - λI)
+  // ============================
+  function findEigVec(A,lam){
+    const n=A.length;
+    const B=A.map((row,i)=>row.map((v,j)=>v-(i===j?lam.re:0)));
+    const M=B.map(r=>[...r]);
+    const pCol=new Array(n).fill(-1);let pr=0;
+    for(let col=0;col<n&&pr<n;col++){
+      let mx=0,mi=-1;for(let row=pr;row<n;row++)if(Math.abs(M[row][col])>mx){mx=Math.abs(M[row][col]);mi=row}
+      if(mx<1e-10)continue;
+      [M[pr],M[mi]]=[M[mi],M[pr]];pCol[pr]=col;
+      const pv=M[pr][col];for(let j=0;j<n;j++)M[pr][j]/=pv;
+      for(let row=0;row<n;row++){if(row===pr)continue;const f=M[row][col];for(let j=0;j<n;j++)M[row][j]-=f*M[pr][j]}
+      pr++;
+    }
+    const pcSet=new Set(pCol.filter(p=>p>=0));
+    const fc=[];for(let j=0;j<n;j++)if(!pcSet.has(j))fc.push(j);
+    if(fc.length===0){const v=new Array(n).fill(0);v[0]=1;return v}
+    const v=new Array(n).fill(0);v[fc[0]]=1;
+    for(let i=0;i<pr;i++){if(pCol[i]<0)continue;let s=0;for(const f of fc)s+=M[i][f]*v[f];v[pCol[i]]=-s}
+    const nm=vecNorm(v);if(nm>1e-14)for(let i=0;i<n;i++)v[i]/=nm;
+    return v;
+  }
+
+  // ============================
+  // Null Space of a matrix
+  // ============================
+  function nullSpace(A){
+    const m=A.length,n=A[0].length;
+    const M=clone(A);const pCols=[];let pr=0;
+    for(let col=0;col<n&&pr<m;col++){
+      let mx=0,mi=-1;for(let row=pr;row<m;row++)if(Math.abs(M[row][col])>mx){mx=Math.abs(M[row][col]);mi=row}
+      if(mx<1e-10)continue;
+      [M[pr],M[mi]]=[M[mi],M[pr]];pCols.push(col);
+      const pv=M[pr][col];for(let j=0;j<n;j++)M[pr][j]/=pv;
+      for(let row=0;row<m;row++){if(row===pr)continue;const f=M[row][col];for(let j=0;j<n;j++)M[row][j]-=f*M[pr][j]}
+      pr++;
+    }
+    const pcSet=new Set(pCols);const fc=[];for(let j=0;j<n;j++)if(!pcSet.has(j))fc.push(j);
+    const basis=[];
+    for(const f of fc){const v=new Array(n).fill(0);v[f]=1;for(let i=0;i<pCols.length;i++)v[pCols[i]]=-M[i][f];basis.push(v)}
+    return basis;
+  }
+
+  // ============================
+  // Gram-Schmidt orthogonalization (modifies cols in place)
+  // ============================
+  function gramSchmidt(cols){
+    const result=[];
+    for(let k=0;k<cols.length;k++){
+      let v=[...cols[k]];
+      for(const u of result){
+        const d=u.reduce((s,x,j)=>s+x*v[j],0);
+        v=v.map((x,j)=>x-d*u[j]);
+      }
+      const nm=vecNorm(v);
+      if(nm>1e-10)result.push(v.map(x=>x/nm));
+    }
+    return result;
+  }
+
+  // ============================
+  // SVD Computation
+  // ============================
+  function computeSVD(A){
+    let m=A.length,n=A[0].length;
+    let transposed=false,workA=clone(A);
+    // Transpose if m < n so we always have m >= n
+    if(m<n){transposed=true;workA=transpose(workA);[m,n]=[n,m]}
+
+    // A^T A (n x n) — symmetric positive semi-definite
+    const At=transpose(workA);
+    const AtA=matMul(At,workA);
+
+    // Eigenvalues of A^T A
+    let eigVals=computeEigen(AtA);
+    // Force tiny imaginary parts to zero (A^T A is symmetric)
+    eigVals=eigVals.map(e=>({re:e.re,im:0}));
+    // Sort descending by real part
+    eigVals.sort((a,b)=>b.re-a.re);
+
+    // Singular values
+    const sigma=eigVals.map(e=>Math.sqrt(Math.max(0,e.re)));
+
+    // Right singular vectors (columns of V) from eigenvectors of A^T A
+    let Vcols=[];
+    for(let i=0;i<n;i++){
+      Vcols.push(findEigVec(AtA,eigVals[i]));
+    }
+    // Orthogonalize V columns (important for repeated eigenvalues)
+    Vcols=gramSchmidt(Vcols);
+
+    // Left singular vectors (columns of U)
+    const Ucols=[];let rank=0;
+    for(let i=0;i<n;i++){
+      if(sigma[i]>1e-8){
+        rank++;
+        const Av=matVec(workA,Vcols[i]);
+        Ucols.push(Av.map(x=>x/sigma[i]));
+      }
+    }
+
+    // Complete U to m columns using null space of A^T
+    if(m>rank){
+      const ns=nullSpace(At); // null space of workA^T
+      for(const vec of ns){
+        if(Ucols.length>=m)break;
+        let v=[...vec];
+        // Orthogonalize against existing U columns
+        for(const u of Ucols){const d=u.reduce((s,x,j)=>s+x*v[j],0);v=v.map((x,j)=>x-d*u[j])}
+        const nm=vecNorm(v);
+        if(nm>1e-10)Ucols.push(v.map(x=>x/nm));
+      }
+    }
+
+    // Fallback: if still not enough U columns, use standard basis vectors
+    if(Ucols.length<m){
+      for(let k=0;k<m&&Ucols.length<m;k++){
+        const e=new Array(m).fill(0);e[k]=1;
+        let v=[...e];
+        for(const u of Ucols){const d=u.reduce((s,x,j)=>s+x*v[j],0);v=v.map((x,j)=>x-d*u[j])}
+        const nm=vecNorm(v);
+        if(nm>1e-10)Ucols.push(v.map(x=>x/nm));
+      }
+    }
+
+    // Assemble matrices
+    // U is m x m
+    const U=makeMat(m,m);
+    for(let j=0;j<Math.min(Ucols.length,m);j++)for(let i=0;i<m;i++)U[i][j]=Ucols[j][i];
+
+    // Sigma is m x n
+    const S=makeMat(m,n);
+    for(let i=0;i<Math.min(m,n);i++)S[i][i]=sigma[i];
+
+    // V is n x n
+    const V=makeMat(n,n);
+    for(let j=0;j<Math.min(Vcols.length,n);j++)for(let i=0;i<n;i++)V[i][j]=Vcols[j][i];
+
+    const VT=transpose(V);
+
+    if(transposed){
+      // Original A = (workA^T) = (V S^T U^T) => U_orig=V, S_orig=S^T, VT_orig=U^T
+      return{U:V,S:transpose(S),VT:transpose(U),sigma,rank:Math.min(rank,Math.min(m,n))}
+    }
+    return{U,S,VT,sigma,rank}
+  }
+
+  // ============================
+  // Formatting
+  // ============================
+  function fmt(x){
+    if(Math.abs(x)<5e-11)return'0';
+    if(Math.abs(x)>=1e6||(Math.abs(x)<1e-3&&Math.abs(x)>0))return x.toExponential(4);
+    return parseFloat(x.toFixed(6)).toString();
+  }
+  function fmtMat(A){
+    if(A.length===0)return'';
+    const colWidths=A[0].map((_,j)=>Math.max(...A.map(row=>fmt(row[j]).length)));
+    return A.map(row=>row.map((v,j)=>fmt(v).padStart(colWidths[j])).join('  ')).join('\n');
+  }
+
+  // ============================
+  // UI Logic
+  // ============================
+  function buildDimBar(id,cur,setter){
+    const bar=document.getElementById(id);bar.innerHTML='';
+    for(let s=1;s<=6;s++){
+      const b=document.createElement('button');
+      b.className='sbtn'+(s===cur?' on':'');
+      b.textContent=s;
+      b.addEventListener('click',()=>{setter(s)});
+      bar.appendChild(b);
+    }
+  }
+  function setRows(v){M=v;buildDimBar('rowBar',M,setRows);buildGrid()}
+  function setCols(v){N=v;buildDimBar('colBar',N,setCols);buildGrid()}
+
+  function buildGrid(){
+    const wrap=document.getElementById('matWrap');wrap.innerHTML='';
+    const bl=document.createElement('div');bl.className='bracket bracket-l';bl.style.height=Math.max(46,M*50+6)+'px';
+    const grid=document.createElement('div');
+    grid.style.display='grid';grid.style.gridTemplateColumns=`repeat(${N},1fr)`;
+    grid.style.gap='5px';grid.style.padding='4px 8px';
+    for(let i=0;i<M;i++)for(let j=0;j<N;j++){
+      const inp=document.createElement('input');
+      inp.type='text';inp.className='minput';
+      inp.dataset.row=i;inp.dataset.col=j;
+      inp.setAttribute('aria-label',`Row ${i+1} Col ${j+1}`);
+      inp.addEventListener('keydown',e=>{
+        if(e.key==='Enter'){
+          e.preventDefault();
+          const idx=i*N+j+1;
+          const next=grid.children[idx];
+          if(next)next.focus();
+        }
+      });
+      grid.appendChild(inp);
+    }
+    const br=document.createElement('div');br.className='bracket bracket-r';br.style.height=Math.max(46,M*50+6)+'px';
+    wrap.appendChild(bl);wrap.appendChild(grid);wrap.appendChild(br);
+  }
+
+  function getMatrix(){
+    const inputs=document.querySelectorAll('.minput');
+    const A=makeMat(M,N);let valid=true;
+    inputs.forEach(inp=>{
+      const i=+inp.dataset.row,j=+inp.dataset.col;
+      const v=inp.value.trim()===''?0:parseFloat(inp.value);
+      if(isNaN(v)){valid=false;inp.style.borderColor='var(--error)'}else{inp.style.borderColor='';A[i][j]=v}
+    });
+    return valid?A:null;
+  }
+
+  function setMatrix(A){
+    const inputs=document.querySelectorAll('.minput');
+    inputs.forEach(inp=>{
+      const i=+inp.dataset.row,j=+inp.dataset.col;
+      if(i<A.length&&j<A[0].length){
+        inp.value=A[i][j]===0?'0':fmt(A[i][j]);
+      }else{
+        inp.value='0';
+      }
+    });
+  }
+
+  function clearMatrix(){
+    document.querySelectorAll('.minput').forEach(inp=>{inp.value='';inp.style.borderColor=''});
+    document.getElementById('resSec').classList.add('hidden');
+  }
+
+  function randomMatrix(){
+    const A=makeMat(M,N);
+    for(let i=0;i<M;i++)for(let j=0;j<N;j++)A[i][j]=Math.round((Math.random()*10-5)*10)/10;
+    setMatrix(A);document.getElementById('resSec').classList.add('hidden');
+  }
+
+  function loadExample(){
+    const ex=examples[exIdx%examples.length];exIdx++;
+    M=ex.m;N=ex.n;
+    buildDimBar('rowBar',M,setRows);buildDimBar('colBar',N,setCols);buildGrid();
+    setMatrix(ex.data);document.getElementById('resSec').classList.add('hidden');
+    showToast('Loaded: '+ex.name,'ok');
+  }
+
+  function showToast(msg,type){
+    const t=document.getElementById('toast');t.textContent=msg;t.className='toast '+type;
+    requestAnimationFrame(()=>t.classList.add('show'));
+    setTimeout(()=>t.classList.remove('show'),3000);
+  }
+
+  function calculate(){
+    const A=getMatrix();
+    if(!A){showToast('Invalid matrix values. Please enter numbers only.','err');return}
+    const btn=document.getElementById('calcBtn');
+    btn.innerHTML='<i class="fas fa-spinner spin"></i> Computing...';btn.disabled=true;
+    setTimeout(()=>{
+      try{
+        const result=computeSVD(A);
+        displayResults(A,result);
+        showToast(`Decomposition complete — rank ${result.rank}, ${result.sigma.filter(s=>s>1e-10).length} non-zero singular values`,'ok');
+      }catch(e){console.error(e);showToast('Error: '+e.message,'err')}
+      btn.innerHTML='<i class="fas fa-bolt"></i> Decompose';btn.disabled=false;
+    },50);
+  }
+
+  function displayResults(A,{U,S,VT,sigma,rank}){
+    const sec=document.getElementById('resSec');sec.classList.remove('hidden');
+    const sbox=document.getElementById('summaryBox');
+    const sigbox=document.getElementById('sigmaBox');
+    const rbox=document.getElementById('resBox');
+    sbox.innerHTML='';sigbox.innerHTML='';rbox.innerHTML='';
+
+    const m=A.length,n=A[0].length;
+    const maxSig=sigma[0]||1;
+    const minSig=sigma.filter(s=>s>1e-10);
+    const cond=minSig.length>0?sigma[0]/minSig[minSig.length-1]:Infinity;
+    const frobNorm=Math.sqrt(sigma.reduce((s,v)=>s+v*v,0));
+
+    // Summary
+    sbox.innerHTML=`
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div class="sum-card"><div class="lbl">Rank</div><div class="val" style="color:var(--cyan)">${rank}</div></div>
+        <div class="sum-card"><div class="lbl">Condition Number</div><div class="val">${cond===Infinity?'∞':fmt(cond)}</div></div>
+        <div class="sum-card"><div class="lbl">Frobenius Norm</div><div class="val">${fmt(frobNorm)}</div></div>
+        <div class="sum-card"><div class="lbl">Non-zero σ</div><div class="val">${minSig.length}</div></div>
+      </div>`;
+
+    // Singular values with bar chart
+    let sigHtml='<div class="rcard" style="animation-delay:0s"><div class="dim-label" style="margin-bottom:12px">Singular Values (σ)</div><div class="space-y-3">';
+    sigma.forEach((s,i)=>{
+      const pct=maxSig>1e-10?(s/maxSig*100):0;
+      const isZero=s<1e-10;
+      sigHtml+=`
+        <div class="flex items-center gap-3">
+          <span class="font-mono text-sm w-24 text-right" style="color:${isZero?'var(--muted)':'var(--fg)'}">σ${i+1} = ${fmt(s)}</span>
+          <div class="sigma-bar-bg"><div class="sigma-bar-fill" style="width:${pct}%;${isZero?'background:var(--border)':''}"></div></div>
+        </div>`;
+    });
+    sigHtml+='</div></div>';
+    sigbox.innerHTML=sigHtml;
+
+    // Matrices U, Σ, Vᵀ
+    const matrices=[
+      {label:'U',sub:`(${U.length}×${U[0].length})`,data:U,color:'var(--cyan)'},
+      {label:'Σ',sub:`(${S.length}×${S[0].length})`,data:S,color:'var(--accent)'},
+      {label:'Vᵀ',sub:`(${VT.length}×${VT[0].length})`,data:VT,color:'var(--success)'},
+    ];
+
+    matrices.forEach((mat,idx)=>{
+      const card=document.createElement('div');
+      card.className='rcard';
+      card.style.animationDelay=(0.1+idx*0.12)+'s';
+      card.innerHTML=`
+        <div class="flex items-center gap-3 mb-3">
+          <span class="text-lg font-bold" style="color:${mat.color}">${mat.label}</span>
+          <span class="text-xs font-mono" style="color:var(--muted)">${mat.sub}</span>
+        </div>
+        <div class="mat-display">${fmtMat(mat.data)}</div>`;
+      rbox.appendChild(card);
+    });
+
+    // Verification: A ≈ U Σ Vᵀ
+    const recon=matMul(matMul(U,S),VT);
+    let maxErr=0;
+    for(let i=0;i<m;i++)for(let j=0;j<n;j++)maxErr=Math.max(maxErr,Math.abs(A[i][j]-recon[i][j]));
+    const errOk=maxErr<1e-6;
+
+    const vCard=document.createElement('div');
+    vCard.className='rcard';
+    vCard.style.animationDelay=(0.1+3*0.12)+'s';
+    vCard.innerHTML=`
+      <div class="flex items-center gap-3 mb-3">
+        <span class="text-lg font-bold" style="color:var(--fg2)">Verification</span>
+      </div>
+      <div class="flex items-center gap-3 flex-wrap">
+        <span style="font-size:13px;color:var(--muted)">‖ A − UΣVᵀ ‖<sub>max</sub> =</span>
+        <span class="font-mono text-sm font-semibold" style="color:${errOk?'var(--success)':'var(--error)'}">${maxErr<1e-15?'< 1e-15':fmt(maxErr)}</span>
+        <span class="inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-semibold" style="background:${errOk?'rgba(52,211,153,.1)':'rgba(248,113,113,.1)'};color:${errOk?'var(--success)':'var(--error)'};border:1px solid ${errOk?'rgba(52,211,153,.2)':'rgba(248,113,113,.2)'}">
+          <i class="fas fa-${errOk?'check-circle':'exclamation-triangle'}" style="font-size:10px"></i>
+          ${errOk?'Passed':'High error'}
+        </span>
+      </div>`;
+    rbox.appendChild(vCard);
+
+    // Orthogonality check for U and V
+    const uCheck=orthogonalityError(U);
+    const vCheck=orthogonalityError(VT.map((_,j)=>VT.map(r=>r[j])).length?transpose(VT):VT);
+
+    const oCard=document.createElement('div');
+    oCard.className='rcard';
+    oCard.style.animationDelay=(0.1+4*0.12)+'s';
+    const uOk=uCheck<1e-6,vOk=vCheck<1e-6;
+    oCard.innerHTML=`
+      <div class="flex items-center gap-3 mb-3">
+        <span class="text-lg font-bold" style="color:var(--fg2)">Orthogonality Check</span>
+      </div>
+      <div class="flex flex-wrap gap-4">
+        <span class="inline-flex items-center gap-2 px-3 py-2 rounded text-xs font-semibold" style="background:${uOk?'rgba(34,211,238,.08)':'rgba(248,113,113,.08)'};color:${uOk?'var(--cyan)':'var(--error)'};border:1px solid ${uOk?'rgba(34,211,238,.2)':'rgba(248,113,113,.2)'}">
+          <i class="fas fa-${uOk?'check-circle':'exclamation-triangle'}" style="font-size:10px"></i>
+          UᵀU ≈ I : ${uOk?'Yes':'No'} (err: ${fmt(uCheck)})
+        </span>
+        <span class="inline-flex items-center gap-2 px-3 py-2 rounded text-xs font-semibold" style="background:${vOk?'rgba(52,211,153,.08)':'rgba(248,113,113,.08)'};color:${vOk?'var(--success)':'var(--error)'};border:1px solid ${vOk?'rgba(52,211,153,.2)':'rgba(248,113,113,.2)'}">
+          <i class="fas fa-${vOk?'check-circle':'exclamation-triangle'}" style="font-size:10px"></i>
+          VᵀV ≈ I : ${vOk?'Yes':'No'} (err: ${fmt(vCheck)})
+        </span>
+      </div>`;
+    rbox.appendChild(oCard);
+
+    setTimeout(()=>sec.scrollIntoView({behavior:'smooth',block:'start'}),100);
+  }
+
+  // Check how close Q^T Q is to identity
+  function orthogonalityError(Q){
+    const n=Q.length;
+    const QtQ=matMul(transpose(Q),Q);
+    let maxErr=0;
+    for(let i=0;i<n;i++)for(let j=0;j<n;j++){
+      const expected=i===j?1:0;
+      maxErr=Math.max(maxErr,Math.abs(QtQ[i][j]-expected));
+    }
+    return maxErr;
+  }
+
+  // ============================
+  // Floating background symbols
+  // ============================
+  function createFloating(){
+    const syms=['σ','U','Σ','V','Aᵀ','||·||','λ','√','rank','det','orth','null'];
+    syms.forEach((s,i)=>{
+      const el=document.createElement('div');el.className='fsym';el.textContent=s;
+      el.style.left=(5+Math.random()*90)+'%';
+      el.style.animationDelay=(i*2.2+Math.random()*4)+'s';
+      el.style.animationDuration=(16+Math.random()*12)+'s';
+      el.style.fontSize=(14+Math.random()*16)+'px';
+      document.body.appendChild(el);
+    });
+  }
+
+  // ============================
+  // Init — load first example correctly
+  // ============================
+  document.addEventListener('DOMContentLoaded',()=>{
+    createFloating();
+
+    // Set dimensions from first example BEFORE building grid
+    const ex0=examples[0];
+    M=ex0.m;N=ex0.n;
+
+    buildDimBar('rowBar',M,setRows);
+    buildDimBar('colBar',N,setCols);
+    buildGrid();
+    setMatrix(ex0.data);
+
+    document.getElementById('calcBtn').addEventListener('click',calculate);
+    document.getElementById('randBtn').addEventListener('click',randomMatrix);
+    document.getElementById('clearBtn').addEventListener('click',clearMatrix);
+    document.getElementById('exBtn').addEventListener('click',loadExample);
+    document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.ctrlKey){e.preventDefault();calculate()}});
+  });
+  </script>
+</body>
+</html>
